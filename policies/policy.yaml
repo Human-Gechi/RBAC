@@ -1,0 +1,51 @@
+version: 1
+
+roles:
+  analysts:
+    description: "Data analysts - read access to non-PII marts"
+    member_of: []
+    grants:
+      - schema: marts
+        tables: all
+        privileges: [SELECT]
+        exclude_columns_tagged: [pii]
+      - schema: staging
+        tables: [orders, products]
+        privileges: [SELECT]
+
+  finance:
+    description: "Finance team - read/write on payments schema"
+    member_of: []
+    grants:
+      - schema: payments
+        tables: all
+        privileges: [SELECT, INSERT, UPDATE]
+      - schema: marts
+        tables: [revenue_summary]
+        privileges: [SELECT]
+
+  interns:
+    description: "Interns - restricted read-only sandbox access"
+    member_of: []
+    grants:
+      - schema: sandbox
+        tables: all
+        privileges: [SELECT]
+    deny:
+      - schema: patients
+        tables: all
+        columns_tagged: [pii]
+
+  admin:
+    description: "Full platform administrators"
+    member_of: [analysts, finance]
+    grants: []
+
+tags:
+  pii:
+    - schema: public
+      table: patients
+      columns: [name, ssn, phone]
+    - schema: public
+      table: users
+      columns: [email, phone_number]
