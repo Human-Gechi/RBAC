@@ -1,13 +1,19 @@
-from abc import ABC, abstractclassmethod
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Optional
 
-from provisioner.state_loader import Grant
+@dataclass
+class ExecutionResult:
+    success: bool
+    statements_run: list
+    error: Optional[str] = None
 
 
 class DBAdapter(ABC):
-    @abstractclassmethod
-    def get_live_grants(self) -> list[Grant]:
-        pass
+    @abstractmethod
+    def get_live_grants(self) -> list:
+        raise NotImplementedError
 
-    @abstractclassmethod
-    def execute(self, sql: str, dry_run: bool):
-        pass
+    @abstractmethod
+    def execute(self, sql: str, dry_run: bool) -> ExecutionResult:
+        raise NotImplementedError
