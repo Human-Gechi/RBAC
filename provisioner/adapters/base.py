@@ -7,6 +7,7 @@ class ExecutionResult:
     success: bool
     statements_run: list
     error: Optional[str] = None
+    dry_run: bool
 
 
 class DBAdapter(ABC):
