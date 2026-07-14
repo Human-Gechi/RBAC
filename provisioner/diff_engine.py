@@ -1,16 +1,20 @@
 from dataclasses import dataclass, field, replace
-from provisioner.state_loader import Grant
 from enum import Enum
+
+from provisioner.state_loader import Grant
+
 
 @dataclass
 class Diff:
     to_grant: list[Grant] = field(default_factory=list)
-    to_revoke: list[Grant] = field(default_factory=list)    
+    to_revoke: list[Grant] = field(default_factory=list)
+
 
 class pii(Enum):
     WARNING = "WARNING"
     CRITICAL = "CRITICAL"
     INFO = "INFO"
+
 
 def compute_diff(desired, live) -> Diff:
     desired_map = {}
@@ -19,22 +23,23 @@ def compute_diff(desired, live) -> Diff:
     for grant in desired:
         key = (grant.role, grant.object, grant.privilege)
         desired_map[key] = grant
-    
+
     for grant in live:
         key = (grant.role, grant.object, grant.privilege)
         live_map[key] = grant
-    
+
     to_add_keys = desired_map.keys() - live_map.keys()
 
     to_remove_keys = live_map.keys() - desired_map.keys()
-    
+
     grants_to_add = [desired_map[key] for key in to_add_keys]
     grants_to_remove = [live_map[key] for key in to_remove_keys]
-    
+
     return Diff(to_grant=grants_to_add, to_revoke=grants_to_remove)
 
+
 def filter_unmanaged(diff: Diff, managed_roles) -> Diff:
-    managed_roles = set(managed_roles)  
+    managed_roles = set(managed_roles)
     kept_grants = [g for g in diff.to_grant if g.role in managed_roles]
 
     kept_revokes = []
@@ -43,14 +48,15 @@ def filter_unmanaged(diff: Diff, managed_roles) -> Diff:
         if g.role in managed_roles:
             kept_revokes.append(g)
         else:
-            filtered_out.append(g)  
+            filtered_out.append(g)
 
     return Diff(to_grant=kept_grants, to_revoke=kept_revokes)
+
 
 def _managed_schemas(role: str, config: dict, _seen: set[str] = None) -> set[str]:
     _seen = _seen or set()
     if role in _seen:
-        return set() 
+        return set()
     _seen.add(role)
 
     role_cfg = config["roles"].get(role, {})
@@ -62,16 +68,20 @@ def _managed_schemas(role: str, config: dict, _seen: set[str] = None) -> set[str
     return schemas
 
 
-def apply_safeguards(diff: Diff, config: dict, active_session_roles: set[str],) -> tuple[Diff, list[Grant]]:
+def apply_safeguards(
+    diff: Diff,
+    config: dict,
+    active_session_roles: set[str],
+) -> tuple[Diff, list[Grant]]:
     safe_revokes = []
     blocked_revokes = []
 
     for revoke in diff.to_revoke:
         role_schemas = _managed_schemas(revoke.role, config)
-        revoke_schema = revoke.object.split(".")[0] 
+        revoke_schema = revoke.object.split(".")[0]
 
         if revoke_schema in role_schemas:
-            blocked_revokes.append(revoke)  
+            blocked_revokes.append(revoke)
         else:
             safe_revokes.append(revoke)
 
@@ -84,6 +94,7 @@ def apply_safeguards(diff: Diff, config: dict, active_session_roles: set[str],) 
 
     new_diff = Diff(to_grant=diff.to_grant, to_revoke=final_revokes)
     return new_diff, blocked_revokes
+
 
 def classify_severity(diff: Diff, tags: dict) -> str:
     pii_objects = set()
@@ -104,13 +115,14 @@ def classify_severity(diff: Diff, tags: dict) -> str:
             if grant.object in pii_objects:
                 found_pii = True
                 break
-    
+
     if found_pii:
         return pii.CRITICAL
     elif diff.to_grant or diff.to_revoke:
         return pii.WARNING
     else:
         return pii.INFO
+
 
 def summarize(diff: Diff) -> str:
     lines = []

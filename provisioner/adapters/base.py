@@ -1,12 +1,12 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Optional
+
 
 @dataclass
 class ExecutionResult:
     success: bool
     statements_run: list
-    error: Optional[str] = None
+    error: str | None = None
     dry_run: bool
 
 

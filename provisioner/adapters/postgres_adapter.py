@@ -38,15 +38,16 @@ class PostgresAdapter(DBAdapter):
 
         grants = []
         for grantee, table_schema, table_name, privilege_type in rows:
-            grants.append(Grant(
-                role=grantee,
-                object=f"{table_schema}.{table_name}",
-                privilege=privilege_type,
-                source="live",
-            ))
+            grants.append(
+                Grant(
+                    role=grantee,
+                    object=f"{table_schema}.{table_name}",
+                    privilege=privilege_type,
+                    source="live",
+                )
+            )
 
         return grants
-
 
     def execute(self, sql: str, dry_run: bool) -> ExecutionResult:
         if dry_run:
