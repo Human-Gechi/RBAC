@@ -250,17 +250,9 @@ def parse_grants(raw_config, roles) -> list[Grant]:
     return result
 
 
-def build_desired_state():
-    raw_config = load_policies()
+def build_desired_state(policy_dir: str = None) -> DesiredState:
+    raw_config = load_policies(policy_dir)
     roles = parse_roles(raw_config=raw_config)
     grants = parse_grants(raw_config=raw_config, roles=roles)
-
-    _validate_desired_state(roles, grants, raw_config)
-
-    result = []
-
-    result.append(DesiredState(roles=roles, grants=grants))
-    return result
-
-
-print(build_desired_state())
+    _validate_desired_state(roles, grants)
+    return DesiredState(roles=roles, grants=grants)

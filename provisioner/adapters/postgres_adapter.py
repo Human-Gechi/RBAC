@@ -13,8 +13,8 @@ class PostgresAdapter(DBAdapter):
 
     def connect(self, conn_string: str):
         try:
-            connection = psycopg2.connect(conn_string, autocommit=False)
-
+            connection = psycopg2.connect(conn_string)
+            connection.autocommit = False
             self.conn = connection
             return connection
 
@@ -49,17 +49,15 @@ class PostgresAdapter(DBAdapter):
 
         return grants
 
-    def execute(self, sql: str, dry_run: bool) -> ExecutionResult:
-        if dry_run:
-            return ExecutionResult(success=True, statements_run=[sql])
-
+    def execute(self, sql: str) -> ExecutionResult:
         cursor = self.conn.cursor()
         try:
             cursor.execute(sql)
-            self.conn.commit()
-            return ExecutionResult(success=True, statements_run=[sql])
-        except Exception as e:
-            self.conn.rollback()
-            return ExecutionResult(success=False, statements_run=[], error=str(e))
         finally:
             cursor.close()
+
+    def commit(self):
+        return self.conn.commit()
+
+    def rollback(self):
+        return self.conn.rollback()

@@ -1,9 +1,8 @@
-from datetime import datetime
-import requests
-from datetime import timezone
-from provisioner.diff_engine import pii
-from provisioner.diff_engine import Diff
+from datetime import UTC, datetime
 
+import requests
+
+from provisioner.diff_engine import Diff, pii
 
 DRIFT_LABEL = "RBAC drift-alert"
 
@@ -59,19 +58,21 @@ def format_slack_message(diff: Diff, severity) -> dict:
 
     return payload
 
+
 def send_slack_alert(webhook_url: str, payload: dict) -> bool:
     try:
         response = requests.post(webhook_url, json=payload, timeout=5)
-        
+
         if response.status_code == 200 and response.text.strip().lower() == "ok":
             return True
         else:
             raise ValueError(
                 f"Slack webhook rejected payload. Status: {response.status_code}, Response: {response.text}"
             )
-            
+
     except requests.exceptions.RequestException as e:
         raise RuntimeError(f"Failed to transmit Slack alert due to a network error: {e}") from e
+
 
 def _github_headers(token: str) -> dict:
     return {
@@ -94,12 +95,14 @@ def create_or_update_issue(repo: str, diff: Diff, severity, token: str):
         return None
 
     headers = _github_headers(token)
-    timestamp = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
+    timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
     try:
         search_url = f"https://api.github.com/repos/{repo}/issues"
         search_params = {"state": "open", "labels": DRIFT_LABEL, "per_page": 1}
-        search_response = requests.get(search_url, headers=headers, params=search_params, timeout=10)
+        search_response = requests.get(
+            search_url, headers=headers, params=search_params, timeout=10
+        )
 
         if search_response.status_code != 200:
             raise ValueError(
@@ -112,9 +115,7 @@ def create_or_update_issue(repo: str, diff: Diff, severity, token: str):
         if existing_issues:
             issue = existing_issues[0]
             comment_url = f"https://api.github.com/repos/{repo}/issues/{issue['number']}/comments"
-            comment_body = (
-                f"Drift still detected as of {timestamp}.\n\n{_describe_diff(diff)}"
-            )
+            comment_body = f"Drift still detected as of {timestamp}.\n\n{_describe_diff(diff)}"
             comment_response = requests.post(
                 comment_url, headers=headers, json={"body": comment_body}, timeout=10
             )
@@ -138,7 +139,9 @@ def create_or_update_issue(repo: str, diff: Diff, severity, token: str):
                 "body": create_body,
                 "labels": [DRIFT_LABEL],
             }
-            create_response = requests.post(search_url, headers=headers, json=create_payload, timeout=10)
+            create_response = requests.post(
+                search_url, headers=headers, json=create_payload, timeout=10
+            )
 
             if create_response.status_code != 201:
                 raise ValueError(
@@ -149,4 +152,6 @@ def create_or_update_issue(repo: str, diff: Diff, severity, token: str):
             return create_response.json()["html_url"]
 
     except requests.exceptions.RequestException as e:
-        raise RuntimeError(f"Failed to create or update GitHub issue due to a network error: {e}") from e
+        raise RuntimeError(
+            f"Failed to create or update GitHub issue due to a network error: {e}"
+        ) from e

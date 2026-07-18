@@ -7,7 +7,7 @@ class ExecutionResult:
     success: bool
     statements_run: list
     error: str | None = None
-    dry_run: bool
+    dry_run: bool = False
 
 
 class DBAdapter(ABC):
@@ -17,4 +17,12 @@ class DBAdapter(ABC):
 
     @abstractmethod
     def execute(self, sql: str, dry_run: bool) -> ExecutionResult:
+        raise NotImplementedError
+
+    @abstractmethod
+    def commit(self) -> None:
+        raise NotImplementedError
+
+    @abstractmethod
+    def rollback(self) -> None:
         raise NotImplementedError

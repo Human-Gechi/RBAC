@@ -29,10 +29,13 @@ def _role_has_active_session(role, adapter) -> bool:
             WHERE usename = %s AND state = 'active'
             LIMIT 1;
         """
+        cursor = adapter.conn.cursor()
+        try:
+            cursor = adapter.execute(query, (role,))
 
-        cursor = adapter.execute(query, (role,))
-
-        result = cursor.fetchone()
+            result = cursor.fetchone()
+        finally:
+            cursor.close()
 
         return result is not None
 
@@ -50,8 +53,13 @@ def _role_owns_objects(role: str, adapter) -> bool:
             LIMIT 1;
         """
 
-        cursor = adapter.execute(query, (role,))
-        result = cursor.fetchone()
+        cursor = adapter.conn.cursor()
+        try:
+            cursor = adapter.execute(query, (role,))
+
+            result = cursor.fetchone()
+        finally:
+            cursor.close()
 
         return result is not None
 
@@ -71,8 +79,8 @@ def confirm_destructive(diff: Diff, adapter, force: bool) -> bool:
     count = 0
     risky_roles = []
     for revoke in diff.to_revoke:
-        if _is_risky(grant=diff.to_grant, adapter=adapter):
-            count = +1
+        if _is_risky(grant=diff.to_revoke, adapter=adapter):
+            count += 1
 
             reasons = []
             if _role_has_active_session(revoke.role, adapter):
@@ -95,3 +103,14 @@ def confirm_destructive(diff: Diff, adapter, force: bool) -> bool:
     else:
         print("Operation aborted. Use --force to override.")
         return False
+
+
+def get_active_session_roles(adapter) -> set[str]:
+    query = "SELECT DISTINCT usename FROM pg_stat_activity WHERE state = 'active';"
+    cursor = adapter.conn.cursor()
+    try:
+        cursor.execute(query)
+        rows = cursor.fetchall()
+    finally:
+        cursor.close()
+    return {row[0] for row in rows}
