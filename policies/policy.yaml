@@ -45,7 +45,7 @@ tags:
   pii:
     - schema: public
       table: patients
-      columns: [name, ssn, phone]
+      columns: [name, nin, phone]
     - schema: public
       table: users
       columns: [email, phone_number]

@@ -12,7 +12,7 @@ CREATE SCHEMA IF NOT EXISTS sandbox;
 CREATE TABLE IF NOT EXISTS public.patients (
     id SERIAL PRIMARY KEY,
     name TEXT,
-    nin INT,
+    nin TEXT,
     phone TEXT
 );
 
