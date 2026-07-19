@@ -17,7 +17,6 @@ class PostgresAdapter(DBAdapter):
             connection.autocommit = False
             self.conn = connection
             return connection
-
         except psycopg2.OperationalError as e:
             print("A connection error occurred:", e)
             raise e
@@ -49,15 +48,49 @@ class PostgresAdapter(DBAdapter):
 
         return grants
 
-    def execute(self, sql: str) -> ExecutionResult:
+    def list_tables(self, schema: str) -> list:
+        query = """
+            SELECT table_name FROM information_schema.tables
+            WHERE table_schema = %s
+        """
+
         cursor = self.conn.cursor()
         try:
-            cursor.execute(sql)
+            cursor.execute(query, (schema,))
+            rows = cursor.fetchall()
         finally:
             cursor.close()
 
-    def commit(self):
-        return self.conn.commit()
+        return [row[0] for row in rows]
 
-    def rollback(self):
-        return self.conn.rollback()
+    def execute(self, sql: str, dry_run: bool) -> ExecutionResult:
+        if dry_run:
+            return ExecutionResult(
+                success=True,
+                statements_run=[sql],
+                dry_run=True,
+            )
+
+        cursor = self.conn.cursor()
+        try:
+            cursor.execute(sql)
+            return ExecutionResult(
+                success=True,
+                statements_run=[sql],
+                dry_run=False,
+            )
+        except Exception as e:
+            return ExecutionResult(
+                success=False,
+                statements_run=[],
+                error=str(e),
+                dry_run=False,
+            )
+        finally:
+            cursor.close()
+
+    def commit(self) -> None:
+        self.conn.commit()
+
+    def rollback(self) -> None:
+        self.conn.rollback()

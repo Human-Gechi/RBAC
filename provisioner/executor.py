@@ -7,62 +7,60 @@ def run(sql, adapter, dry_run=True) -> ExecutionResult:
     if dry_run:
         for statement in sql:
             print(statement)
-        result = ExecutionResult(success=True, statements_run=sql, error=None, dry_run=True)
-        return result
-    else:
-        try:
-            for statement in sql:
-                adapter.execute(statement)
-            adapter.commit()
-            result = ExecutionResult(success=True, statements_run=sql, error=None, dry_run=False)
-            return result
-        except Exception as e:
+        return ExecutionResult(success=True, statements_run=list(sql), error=None, dry_run=True)
+
+    statements_run = []
+    for statement in sql:
+        result = adapter.execute(statement, dry_run=False)
+        if not result.success:
             adapter.rollback()
-            return ExecutionResult(success=False, statements_run=sql, error=str(e), dry_run=False)
+            return ExecutionResult(
+                success=False,
+                statements_run=statements_run,
+                error=result.error,
+                dry_run=False,
+            )
+        statements_run.append(statement)
+
+    adapter.commit()
+    return ExecutionResult(success=True, statements_run=statements_run, error=None, dry_run=False)
 
 
 def _role_has_active_session(role, adapter) -> bool:
+    query = """
+        SELECT 1
+        FROM pg_stat_activity
+        WHERE usename = %s AND state = 'active'
+        LIMIT 1;
+    """
     try:
-        query = """
-            SELECT 1
-            FROM pg_stat_activity
-            WHERE usename = %s AND state = 'active'
-            LIMIT 1;
-        """
         cursor = adapter.conn.cursor()
         try:
-            cursor = adapter.execute(query, (role,))
-
+            cursor.execute(query, (role,))
             result = cursor.fetchone()
         finally:
             cursor.close()
-
         return result is not None
-
     except Exception:
         return False
 
 
 def _role_owns_objects(role: str, adapter) -> bool:
+    query = """
+        SELECT 1
+        FROM pg_class c
+        JOIN pg_roles r ON c.relowner = r.oid
+        WHERE r.rolname = %s
+        LIMIT 1;
+    """
     try:
-        query = """
-            SELECT 1
-            FROM pg_class c
-            JOIN pg_roles r ON c.relowner = r.oid
-            WHERE r.rolname = %s
-            LIMIT 1;
-        """
-
         cursor = adapter.conn.cursor()
         try:
-            cursor = adapter.execute(query, (role,))
-
+            cursor.execute(query, (role,))
             result = cursor.fetchone()
         finally:
             cursor.close()
-
         return result is not None
-
     except Exception:
         return False
 
@@ -79,7 +77,7 @@ def confirm_destructive(diff: Diff, adapter, force: bool) -> bool:
     count = 0
     risky_roles = []
     for revoke in diff.to_revoke:
-        if _is_risky(grant=diff.to_revoke, adapter=adapter):
+        if _is_risky(revoke, adapter):
             count += 1
 
             reasons = []
@@ -105,7 +103,7 @@ def confirm_destructive(diff: Diff, adapter, force: bool) -> bool:
         return False
 
 
-def get_active_session_roles(adapter) -> set[str]:
+def get_active_session_roles(adapter) -> set:
     query = "SELECT DISTINCT usename FROM pg_stat_activity WHERE state = 'active';"
     cursor = adapter.conn.cursor()
     try:

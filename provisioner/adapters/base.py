@@ -26,3 +26,7 @@ class DBAdapter(ABC):
     @abstractmethod
     def rollback(self) -> None:
         raise NotImplementedError
+
+    @abstractmethod
+    def list_tables(self, schema: str) -> list:
+        raise NotImplementedError

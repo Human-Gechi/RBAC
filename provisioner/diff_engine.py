@@ -10,10 +10,10 @@ class Diff:
     to_revoke: list[Grant] = field(default_factory=list)
 
 
-class pii(Enum):
-    WARNING = "WARNING"
-    CRITICAL = "CRITICAL"
-    INFO = "INFO"
+class Severity(Enum):
+    WARNING = "warning"
+    CRITICAL = "critical"
+    INFO = "info"
 
 
 def compute_diff(desired, live) -> Diff:
@@ -29,7 +29,6 @@ def compute_diff(desired, live) -> Diff:
         live_map[key] = grant
 
     to_add_keys = desired_map.keys() - live_map.keys()
-
     to_remove_keys = live_map.keys() - desired_map.keys()
 
     grants_to_add = [desired_map[key] for key in to_add_keys]
@@ -71,8 +70,8 @@ def _managed_schemas(role: str, config: dict, _seen: set[str] = None) -> set[str
 def apply_safeguards(
     diff: Diff,
     config: dict,
-    active_session_roles: set[str],
-) -> tuple[Diff, list[Grant]]:
+    active_session_roles: set,
+) -> tuple:
     safe_revokes = []
     blocked_revokes = []
 
@@ -88,7 +87,13 @@ def apply_safeguards(
     final_revokes = []
     for revoke in safe_revokes:
         if revoke.role in active_session_roles:
-            final_revokes.append(replace(revoke, requires_force=True))
+            final_revokes.append(
+                replace(
+                    revoke,
+                    requires_force=True,
+                    requires_force_reason=f"role '{revoke.role}' has an active session",
+                )
+            )
         else:
             final_revokes.append(revoke)
 
@@ -96,13 +101,53 @@ def apply_safeguards(
     return new_diff, blocked_revokes
 
 
+def expand_wildcards(diff: Diff, adapter) -> Diff:
+    def expand_list(grants):
+        expanded = []
+        schema_table_cache = {}
+
+        for grant in grants:
+            if not grant.is_wildcard:
+                expanded.append(grant)
+                continue
+
+            schema = grant.object.split(".")[0]
+
+            if schema not in schema_table_cache:
+                schema_table_cache[schema] = adapter.list_tables(schema)
+
+            tables = schema_table_cache[schema]
+
+            if not tables:
+                raise ValueError(
+                    f"Wildcard grant for role '{grant.role}' on schema "
+                    f"'{schema}' resolved to zero tables. Check that the "
+                    f"schema name is correct and the schema has tables."
+                )
+
+            for table_name in tables:
+                expanded.append(
+                    replace(
+                        grant,
+                        object=f"{schema}.{table_name}",
+                        is_wildcard=False,
+                    )
+                )
+
+        return expanded
+
+    return Diff(
+        to_grant=expand_list(diff.to_grant),
+        to_revoke=expand_list(diff.to_revoke),
+    )
+
+
 def classify_severity(diff: Diff, tags: dict) -> str:
     pii_objects = set()
-    for entry in tags["pii"]:
+    for entry in tags.get("pii", []):
         schema = entry["schema"]
         table = entry["table"]
-        combined = f"{schema}.{table}"
-        pii_objects.add(combined)
+        pii_objects.add(f"{schema}.{table}")
 
     found_pii = False
     for grant in diff.to_grant:
@@ -117,11 +162,11 @@ def classify_severity(diff: Diff, tags: dict) -> str:
                 break
 
     if found_pii:
-        return pii.CRITICAL
+        return Severity.CRITICAL.value
     elif diff.to_grant or diff.to_revoke:
-        return pii.WARNING
+        return Severity.WARNING.value
     else:
-        return pii.INFO
+        return Severity.INFO.value
 
 
 def summarize(diff: Diff) -> str:

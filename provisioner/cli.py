@@ -19,6 +19,8 @@ def _build_diff(config: str, conn_string: str):
     diff = diff_engine.filter_unmanaged(diff, managed_roles)
     diff, blocked = diff_engine.apply_safeguards(diff, raw_config, active_session_roles)
 
+    diff = diff_engine.expand_wildcards(diff, adapter)
+
     return diff, blocked, adapter
 
 

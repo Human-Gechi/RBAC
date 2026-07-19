@@ -54,6 +54,8 @@ class Grant:
     excluded_columns: list = field(default_factory=list)
     denied: bool = False
     denied_reason: str | None = None
+    requires_force: bool = False
+    requires_force_reason: str | None = None
     tag: str | None = None
 
 
