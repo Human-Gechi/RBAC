@@ -174,5 +174,4 @@ Each workflow is scoped to the minimum GitHub permissions it needs (`issues: wri
 - Grant and revoker rate limiting
 - Observability
 ## License
-
-MIT
+Apache License
