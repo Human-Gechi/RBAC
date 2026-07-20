@@ -1,7 +1,5 @@
 import requests
-from dataclasses import dataclass, field
-from typing import Optional, Literal
-from provisioner.state_loader import Grant
+
 from provisioner.diff_engine import Diff
 
 MARKER = "<!-- gitops-rbac-provisioner:plan -->"
@@ -12,7 +10,9 @@ def format_comment(diff: Diff) -> str:
 
     if diff.to_revoke:
         lines.append("> [!WARNING]")
-        lines.append("> This change will **revoke** existing access. Review carefully before merging.")
+        lines.append(
+            "> This change will **revoke** existing access. Review carefully before merging."
+        )
         lines.append("")
 
     if not diff.to_grant and not diff.to_revoke:

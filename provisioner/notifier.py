@@ -2,16 +2,16 @@ from datetime import UTC, datetime
 
 import requests
 
-from provisioner.diff_engine import Diff, pii
+from provisioner.diff_engine import Diff, Severity
 
 DRIFT_LABEL = "RBAC drift-alert"
 
 
-def format_slack_message(diff: Diff, severity) -> dict:
-    if severity == pii.CRITICAL:
+def format_slack_message(diff: Diff, severity: str) -> dict:
+    if severity == Severity.CRITICAL:
         title = "🔴 Critical Drift Detected"
         color = "#FF0000"
-    elif severity == pii.WARNING:
+    elif severity == Severity.WARNING:
         title = "🟡 Drift Warning"
         color = "#FFCC00"
     else:
@@ -90,8 +90,8 @@ def _describe_diff(diff: Diff) -> str:
     return "\n".join(lines) if lines else "_No changes detected._"
 
 
-def create_or_update_issue(repo: str, diff: Diff, severity, token: str):
-    if severity != pii.CRITICAL:
+def create_or_update_issue(repo: str, diff: Diff, severity: str, token: str):
+    if severity != "critical":
         return None
 
     headers = _github_headers(token)

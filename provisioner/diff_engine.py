@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field, replace
-from enum import Enum
+from enum import StrEnum
 
 from provisioner.state_loader import Grant
 
@@ -10,7 +10,7 @@ class Diff:
     to_revoke: list[Grant] = field(default_factory=list)
 
 
-class Severity(Enum):
+class Severity(StrEnum):
     WARNING = "warning"
     CRITICAL = "critical"
     INFO = "info"

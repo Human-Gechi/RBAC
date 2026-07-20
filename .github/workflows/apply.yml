@@ -1,0 +1,24 @@
+name: RBAC Apply
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "policies/**"
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run apply
+        run: python -m provisioner.cli apply --config policies/ --apply --conn-string "$DATABASE_URL"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

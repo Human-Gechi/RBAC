@@ -1,0 +1,13 @@
+version: 1
+
+safeguards:
+  block_self_schema_revoke: true
+  require_force_for_active_session_revoke: true
+
+validation:
+  fail_on_unmanaged_role_drift: true
+  fail_on_conflicting_grants: true
+
+warehouse:
+  type: postgres
+  connection_env_var: DATABASE_URL

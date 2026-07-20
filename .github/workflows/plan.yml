@@ -1,0 +1,28 @@
+name: RBAC Plan
+
+on:
+  pull_request:
+    paths:
+      - "policies/**"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run plan
+        run: >
+          python -m provisioner.cli plan
+          --config policies/
+          --post-comment
+          --repo ${{ github.repository }}
+          --pr-number ${{ github.event.pull_request.number }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
