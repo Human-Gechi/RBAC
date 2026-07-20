@@ -3,7 +3,10 @@ name: RBAC Drift Check
 on:
   schedule:
     - cron: "0 */6 * * *"
-  workflow_dispatch: {}       
+  workflow_dispatch: {}  
+
+permissions:
+  issues: write
 
 jobs:
   drift-check:
@@ -24,5 +27,5 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RBAC_GIT_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}

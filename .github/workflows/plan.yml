@@ -4,7 +4,9 @@ on:
   pull_request:
     paths:
       - "policies/**"
-
+permissions:
+  issues: write
+  
 jobs:
   plan:
     runs-on: ubuntu-latest
