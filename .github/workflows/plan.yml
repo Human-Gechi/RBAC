@@ -22,6 +22,7 @@ jobs:
         run: >
           python -m provisioner.cli plan
           --config policies/
+          --conn-string "$DATABASE_URL"
           --post-comment
           --repo ${{ github.repository }}
           --pr-number ${{ github.event.pull_request.number }}

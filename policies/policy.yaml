@@ -38,7 +38,7 @@ roles:
 
   admin:
     description: "Full platform administrators"
-    member_of: [analysts, finance]
+    member_of: [analysts, finance, interns]
     grants: []
 
 tags:
