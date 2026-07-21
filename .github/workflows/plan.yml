@@ -6,6 +6,7 @@ on:
       - "policies/**"
 permissions:
   issues: write
+  contents: read
   
 jobs:
   plan:
@@ -22,9 +23,10 @@ jobs:
         run: >
           python -m provisioner.cli plan
           --config policies/
+          --conn-string "$DATABASE_URL"
           --post-comment
           --repo ${{ github.repository }}
           --pr-number ${{ github.event.pull_request.number }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RBAC_GIT_TOKEN }}
