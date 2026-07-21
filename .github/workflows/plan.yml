@@ -6,6 +6,7 @@ on:
       - "policies/**"
 permissions:
   issues: write
+  contents: read
   
 jobs:
   plan:
