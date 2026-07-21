@@ -6,6 +6,9 @@ A real example from this project's own history, showing the full loop — policy
 
 `interns` had its own narrow grants (`sandbox` schema, read-only), declared independently in `policies/config.yml`. `admin` did not include `interns` in its `member_of` list, so nothing `interns` was granted flowed through to `admin` automatically.
 
+<img width="670" height="299" alt="image" src="https://github.com/user-attachments/assets/92987323-b9d6-4b36-b07e-fe59c2ee5334" />
+
+
 ### The change
 
 `admin`'s `member_of` was updated to include `interns`:
@@ -21,6 +24,8 @@ Because `admin`'s effective grants are resolved recursively through inheritance 
 ### What `plan` showed on the pull request
 
 Opening a PR with this change triggered `plan.yml`, which computed the diff and posted it directly as a PR comment:
+<img width="977" height="326" alt="image" src="https://github.com/user-attachments/assets/6d240acc-0ef7-4a72-987f-63201c229ef6" />
+
 
 | Role | Object | Privilege |
 |------|--------|-----------|
@@ -28,9 +33,12 @@ Opening a PR with this change triggered `plan.yml`, which computed the diff and 
 | `admin` | `sandbox.newthings` | SELECT |
 | `admin` | `sandbox.experiments` | SELECT |
 
+
 Note `admin` picking up grants on `sandbox.newthings` and `sandbox.experiments` — access it never declared itself, entirely a result of the new inheritance relationship. This is exactly the diff a reviewer needs to see before approving: not just "what changed in the YAML," but "what this actually means for effective access."
 
 ### After merge — `apply` ran automatically in CI
+
+<img width="1171" height="236" alt="image" src="https://github.com/user-attachments/assets/c849e3e9-1797-4861-abf0-4a9c36c612e9" />
 
 ```
 Grants to add:
@@ -40,9 +48,14 @@ interns    sandbox.newthings      SELECT
 admin      sandbox.newthings      SELECT
 
 Applied successfully.
+
 ```
 
 `apply.yml` fired on merge to `main`, re-computed the same diff against the live database, and executed it. No manual `GRANT` statements, no one running SQL by hand — the reviewed PR is what actually became the database's new state.
+
+#### MOCK DB After Change is applied  
+<img width="734" height="316" alt="image" src="https://github.com/user-attachments/assets/8b786f61-405e-4c72-b971-b75417313ec3" />
+
 
 ### Why this matters
 
