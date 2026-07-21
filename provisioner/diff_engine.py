@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field, replace
-from enum import StrEnum
+from enum import Enum
 
 from provisioner.state_loader import Grant
 
@@ -10,7 +10,7 @@ class Diff:
     to_revoke: list[Grant] = field(default_factory=list)
 
 
-class Severity(StrEnum):
+class Severity(Enum):
     WARNING = "warning"
     CRITICAL = "critical"
     INFO = "info"
@@ -101,45 +101,39 @@ def apply_safeguards(
     return new_diff, blocked_revokes
 
 
-def expand_wildcards(diff: Diff, adapter) -> Diff:
-    def expand_list(grants):
-        expanded = []
-        schema_table_cache = {}
+def expand_wildcards(grants: list, adapter) -> list:
+    expanded = []
+    schema_table_cache = {}
 
-        for grant in grants:
-            if not grant.is_wildcard:
-                expanded.append(grant)
-                continue
+    for grant in grants:
+        if not grant.is_wildcard:
+            expanded.append(grant)
+            continue
 
-            schema = grant.object.split(".")[0]
+        schema = grant.object.split(".")[0]
 
-            if schema not in schema_table_cache:
-                schema_table_cache[schema] = adapter.list_tables(schema)
+        if schema not in schema_table_cache:
+            schema_table_cache[schema] = adapter.list_tables(schema)
 
-            tables = schema_table_cache[schema]
+        tables = schema_table_cache[schema]
 
-            if not tables:
-                raise ValueError(
-                    f"Wildcard grant for role '{grant.role}' on schema "
-                    f"'{schema}' resolved to zero tables. Check that the "
-                    f"schema name is correct and the schema has tables."
+        if not tables:
+            raise ValueError(
+                f"Wildcard grant for role '{grant.role}' on schema "
+                f"'{schema}' resolved to zero tables. Check that the "
+                f"schema name is correct and the schema has tables."
+            )
+
+        for table_name in tables:
+            expanded.append(
+                replace(
+                    grant,
+                    object=f"{schema}.{table_name}",
+                    is_wildcard=False,
                 )
+            )
 
-            for table_name in tables:
-                expanded.append(
-                    replace(
-                        grant,
-                        object=f"{schema}.{table_name}",
-                        is_wildcard=False,
-                    )
-                )
-
-        return expanded
-
-    return Diff(
-        to_grant=expand_list(diff.to_grant),
-        to_revoke=expand_list(diff.to_revoke),
-    )
+    return expanded
 
 
 def classify_severity(diff: Diff, tags: dict) -> str:

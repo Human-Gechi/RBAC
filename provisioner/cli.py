@@ -16,12 +16,11 @@ def _build_diff(config: str, conn_string: str):
     adapter = PostgresAdapter(conn_string)
     live = adapter.get_live_grants()
     active_session_roles = executor.get_active_session_roles(adapter)
+    expanded_desired_grants = diff_engine.expand_wildcards(desired.grants, adapter)
 
-    diff = diff_engine.compute_diff(desired.grants, live)
+    diff = diff_engine.compute_diff(expanded_desired_grants, live)
     diff = diff_engine.filter_unmanaged(diff, managed_roles)
     diff, blocked = diff_engine.apply_safeguards(diff, raw_config, active_session_roles)
-
-    diff = diff_engine.expand_wildcards(diff, adapter)
 
     return diff, blocked, adapter
 
@@ -148,7 +147,7 @@ def check_drift(
     else:
         typer.echo("Warning: SLACK_WEBHOOK_URL not set, skipping Slack alert.")
 
-    if severity == diff_engine.Severity.CRITICAL:
+    if severity == "critical":
         repo = os.environ.get("GITHUB_REPOSITORY")
         token = os.environ.get("GITHUB_TOKEN")
         if repo and token:
