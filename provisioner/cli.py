@@ -1,11 +1,42 @@
 import os
+from pathlib import Path
+from typing import Annotated
 
 import typer
 
-from provisioner import diff_engine, executor, notifier, pr_commenter, sql_generator, state_loader
+from provisioner import (
+    diff_engine,
+    executor,
+    notifier,
+    pr_commenter,
+    sql_generator,
+    state_loader,
+)
 from provisioner.adapters.postgres_adapter import PostgresAdapter
 
 app = typer.Typer()
+
+
+def resolve_config_path(cli_arg: Path | None) -> Path:
+    path = cli_arg or os.environ.get("RBAC_CONFIG_PATH")
+    if not path:
+        typer.secho(
+            "Error: no config path provided. Pass --config/-c or set RBAC_CONFIG_PATH.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    path = Path(path)
+    if not path.is_file():
+        typer.secho(
+            f"Error: config file not found at '{path}'",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    return path
 
 
 def _build_diff(config: str, conn_string: str):
@@ -63,19 +94,49 @@ def _maybe_post_pr_comment(
 
 @app.command()
 def plan(
-    config: str = typer.Option(..., "--config", help="Path to policies directory"),
-    conn_string: str = typer.Option(..., "--conn-string", help="Database connection string"),
-    post_comment: bool = typer.Option(
-        False, "--post-comment", help="Post the plan diff as a PR comment"
-    ),
-    repo: str | None = typer.Option(
-        None, "--repo", help="Repository name, owner/repo (required with --post-comment)"
-    ),
-    pr_number: int | None = typer.Option(
-        None, "--pr-number", help="PR number on the repo (required with --post-comment)"
-    ),
+    config: Annotated[
+        Path,
+        typer.Option(
+            "-c",
+            "--config",
+            envvar="RBAC_CONFIG_PATH",
+            exists=True,
+            file_okay=True,
+            dir_okay=True,
+            readable=True,
+            help="Path to the policy config file (required; or set RBAC_CONFIG_PATH)",
+        ),
+    ],
+    conn_string: Annotated[
+        str,
+        typer.Option(
+            "--conn-string",
+            help="Database connection string",
+        ),
+    ],
+    post_comment: Annotated[
+        bool,
+        typer.Option("--post-comment", help="Post the plan diff as a PR comment"),
+    ] = False,
+    repo: Annotated[
+        str | None,
+        typer.Option(
+            "--repo",
+            help="Repository name, owner/repo (required with --post-comment)",
+        ),
+    ] = None,
+    pr_number: Annotated[
+        int | None,
+        typer.Option(
+            "--pr-number",
+            help="PR number on the repo (required with --post-comment)",
+        ),
+    ] = None,
 ):
-    diff, blocked, adapter = _build_diff(config, conn_string)
+    if post_comment and (not repo or pr_number is None):
+        raise typer.BadParameter("--repo and --pr-number are required when --post-comment is set")
+
+    diff, blocked, adapter = _build_diff(str(config), conn_string)
 
     _report_blocked(blocked)
     typer.echo(diff_engine.summarize(diff))
@@ -88,10 +149,16 @@ def plan(
 
 @app.command()
 def apply(
-    config: str = typer.Option(..., "--config"),
-    conn_string: str = typer.Option(..., "--conn-string"),
-    force: bool = typer.Option(False, "--force", help="Override destructive-change safety checks"),
-    do_apply: bool = typer.Option(False, "--apply", help="Actually execute against the database"),
+    config: Annotated[str, typer.Option("--config")],
+    conn_string: Annotated[str, typer.Option("--conn-string")],
+    force: Annotated[
+        bool,
+        typer.Option("--force", help="Override destructive-change safety checks"),
+    ] = False,
+    do_apply: Annotated[
+        bool,
+        typer.Option("--apply", help="Actually execute against the database"),
+    ] = False,
 ):
     diff, blocked, adapter = _build_diff(config, conn_string)
 
@@ -119,8 +186,8 @@ def apply(
 
 @app.command(name="check-drift")
 def check_drift(
-    config: str = typer.Option(..., "--config", help="Path to policies directory"),
-    conn_string: str = typer.Option(..., "--conn-string", help="Database connection string"),
+    config: Annotated[str, typer.Option("--config", help="Path to policies directory")],
+    conn_string: Annotated[str, typer.Option("--conn-string", help="Database connection string")],
 ):
     diff, blocked, adapter = _build_diff(config, conn_string)
     _report_blocked(blocked)

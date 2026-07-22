@@ -140,12 +140,27 @@ def _validate_desired_state(roles: list[Role], grants: list[Grant]) -> None:
 
 def load_policies(policy_dir: str = None) -> dict:
     if policy_dir is None:
-        config_file = Path(__file__).resolve().parent.parent / "policies" / "policy.yaml"
+        target_path = Path(__file__).resolve().parent.parent / "policies"
     else:
-        config_file = Path(policy_dir) / "policy.yaml"
+        target_path = Path(policy_dir)
 
-    if not config_file.exists():
-        raise ConfigValidationError(f"Policy file not found: {config_file}")
+    if target_path.is_file():
+        if target_path.suffix.lower() not in (".yaml", ".yml"):
+            raise ConfigValidationError(f"Invalid file extension for policy file: {target_path}")
+        config_file = target_path
+
+    elif target_path.is_dir():
+        matches = list(target_path.glob("*.yml")) + list(target_path.glob("*.yaml"))
+
+        if not matches:
+            raise ConfigValidationError(
+                f"No .yml or .yaml policy file found in directory: {target_path}"
+            )
+
+        config_file = matches[0]
+
+    else:
+        raise ConfigValidationError(f"Path does not exist: {target_path}")
 
     with config_file.open("r", encoding="utf-8") as f:
         raw_config = yaml.safe_load(f)

@@ -1,32 +1,57 @@
 name: RBAC Plan
 
 on:
-  pull_request:
-    paths:
-      - "policies/**"
+  workflow_call:
+    inputs:
+      config-path:
+        description: "Path to policy directory or file"
+        required: false
+        type: string
+        default: "policies/"
+      python-version:
+        description: "Python version to set up"
+        required: false
+        type: string
+        default: "3.12"
+      post-comment:
+        description: "Post plan output as PR comment"
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      DATABASE_URL:
+        description: "Database connection string"
+        required: true
+      RBAC_GIT_TOKEN:
+        description: "GitHub token for posting comments"
+        required: false
+
 permissions:
   issues: write
   contents: read
-  
+
 jobs:
   plan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ inputs.python-version }}
+
       - name: Install dependencies
         run: pip install -r requirements.txt
+
       - name: Run plan
         run: >
           python -m provisioner.cli plan
-          --config policies/
+          --config "${{ inputs.config-path }}"
           --conn-string "$DATABASE_URL"
-          --post-comment
-          --repo ${{ github.repository }}
-          --pr-number ${{ github.event.pull_request.number }}
+          ${{ inputs.post-comment && '--post-comment' || '' }}
+          ${{ inputs.post-comment && '--repo' || '' }} ${{ inputs.post-comment && github.repository || '' }}
+          ${{ inputs.post-comment && '--pr-number' || '' }} ${{ inputs.post-comment && github.event.pull_request.number || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          GITHUB_TOKEN: ${{ secrets.RBAC_GIT_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RBAC_GIT_TOKEN || secrets.GITHUB_TOKEN || secrets.GIT_TOKEN }}
