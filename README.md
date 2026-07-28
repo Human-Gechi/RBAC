@@ -1,4 +1,3 @@
-
 # GitOps RBAC Provisioner
 
 Declarative access control for data warehouses. Define roles and grants as YAML in `policies/`, and let the tool reconcile your database to match — the same plan/apply model as Terraform, but for `GRANT`/`REVOKE`.
@@ -42,11 +41,13 @@ policies/config.yml (desired state)
 - **Wildcard expansion.** `tables: all` grants are resolved against the live schema at diff time, so newly added tables are picked up automatically.
 - **Unmanaged-role protection.** The tool never touches roles it doesn't manage — only roles declared in `config.yml` are ever granted or revoked.
 - **CI-native.** Every plan and apply runs through GitHub Actions, with the diff posted directly as a PR comment for review.
+- **Reusable workflows.** `plan`, `apply`, and `drift_check` are built as reusable GitHub Actions workflows (`workflow_call`), so any repo can invoke them with a thin wrapper instead of copy-pasting CI logic.
 - **Scheduled drift detection.** A recurring job independently checks the live database against policy, catching manual out-of-band changes and alerting to Slack or GitHub Issues based on severity.
 - **Pluggable adapter interface.** Built against PostgreSQL first; the adapter interface (`DBAdapter`) is designed so other warehouses (Snowflake, BigQuery) can be added without touching the diff engine.
 
 ## Quickstart
 
+```bash
 # Install dependencies
 cp .env.example .env
 pip install -r requirements.txt
@@ -57,12 +58,16 @@ python -m provisioner.cli plan --config policies/ --conn-string "$DATABASE_URL"
 # Apply the changes
 python -m provisioner.cli apply --config policies/ --conn-string "$DATABASE_URL" --apply
 ```
+
+## Project structure
+
+```
 gitops-rbac-provisioner/
 ├── .github/
 │   └── workflows/
-│       ├── plan.yml            # runs on PR: diff + comment
-│       ├── apply.yml           # runs on merge to main: apply changes
-│       └── drift_check.yml     # runs on a schedule: catch out-of-band drift
+│       ├── plan.yml            # reusable workflow: diff + PR comment
+│       ├── apply.yml           # reusable workflow: reconcile on merge to main
+│       └── drift_check.yml     # reusable workflow: scheduled drift detection
 ├── config/
 │   └── guardrail.yml           # Basic config for tool
 ├── provisioner/
@@ -75,9 +80,9 @@ gitops-rbac-provisioner/
 │   ├── notifier.py             # Slack + GitHub issue alerts for drift
 │   └── adapters/
 │       ├── base.py             # abstract DBAdapter interface
-│       └── postgres_adapter.py # concrete Postgres implementation            
+│       └── postgres_adapter.py # concrete Postgres implementation
 ├── policies/
-│   └── policy.yml              # roles, grants, denies, and PII tags           
+│   └── policy.yml              # roles, grants, denies, and PII tags
 ├── tests/
 ├── .env.example                 # sample DB connection / credential vars
 ├── .gitignore                   # ignores .env, __pycache__, .venv, etc.
@@ -155,11 +160,29 @@ tags:
 
 ## CI/CD
 
+All three workflows are implemented as **reusable workflows** (`on: workflow_call`) rather than standalone jobs. Each accepts inputs for the policy path, Python version, and target environment, and takes the database connection string as a secret — so any repository (or any environment within this repo) can call them from a thin wrapper workflow instead of duplicating the underlying CI logic.
+
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `plan.yml` | Pull request touching `policies/**` | Computes the diff, posts it as a PR comment for review |
-| `apply.yml` | Push to `main` | Reconciles the live database to match the merged policy |
-| `drift_check.yml` | Scheduled (every 6 hours) | Independently checks for drift outside the PR flow, alerts on Slack/GitHub Issues by severity (critical if pii columns affected else warning or info) |
+| `plan.yml` | Called from a wrapper on pull requests touching `policies/**` | Computes the diff, posts it as a PR comment for review |
+| `apply.yml` | Called from a wrapper on push to `main` | Reconciles the live database to match the merged policy |
+| `drift_check.yml` | Called from a wrapper on a schedule (every 6 hours) | Independently checks for drift outside the PR flow, alerts on Slack/GitHub Issues by severity (critical if PII columns affected, else warning or info) |
+
+**Common inputs** exposed by each reusable workflow:
+
+| Input | Default | Description |
+|---|---|---|
+| `config-path` | `policies/` | Path to the policy directory or file to evaluate |
+| `python-version` | `3.12` | Python version used to run the provisioner |
+| `environment` | `production` | Target GitHub environment (controls which secrets/protection rules apply) |
+
+**Secrets:**
+
+| Secret | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | Yes | Connection string for the target database |
+
+Because they're reusable, each workflow can be invoked with a short caller workflow in the consuming repo, passing `config-path`, `python-version`, and `environment` as needed and forwarding `DATABASE_URL` via `secrets: inherit` or an explicit `secrets:` block.
 
 Each workflow is scoped to the minimum GitHub permissions it needs (`issues: write` for `plan`/`drift_check`; none for `apply`).
 
@@ -171,7 +194,8 @@ Each workflow is scoped to the minimum GitHub permissions it needs (`issues: wri
 
 ## Future Improvement
 - Implement other adapters
-- Grant and revoker rate limiting
+- Grant and revoke rate limiting
 - Observability
+
 ## License
 Apache License
